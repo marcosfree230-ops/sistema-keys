@@ -18,7 +18,7 @@ const validKeys = new Map();
 // PON TUS PROPIAS KEYS AQUÍ (UNA POR LÍNEA)
 // ==========================================
 let MIS_KEYS = [
-    "SENSIP625",
+
     "SENSIP647",
     "SENSIP766",
     "SENSIP487",

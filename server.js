@@ -17,10 +17,10 @@ const validKeys = new Map();
 
 // PEGA TUS DOS ENLACES DE WORK.INK AQUÍ:
 const AD_LINKS = {
-        1: "https://work.ink/3e3E/paso-1-key",
+        1: "https://work.ink/3e3E/paso-1key",
     2: "https://work.ink/3e3E/paso-2-key",
-    3: "https://work.ink/3e3E/paso-3-key",
-    4: "https://work.ink/3e3E/paso-4-key"
+    3: "https://work.ink/3e3E/paso-3key",
+    4: "https://work.ink/3e3E/paso-4key"
   
      
 };

@@ -12,66 +12,13 @@ app.use(session({
     cookie: { maxAge: 3600000 }
 }));
 
+const GITHUB_OWNER = 'marcosfree230-ops';
+const GITHUB_REPO = 'sistema-keys';
+const KEYS_FILE = 'keys.json';
+const GITHUB_TOKEN = process.env.GITHUB_TOKEN;
+
 const validKeys = new Map();
 
-// ==========================================
-// PON TUS PROPIAS KEYS AQUÍ (UNA POR LÍNEA)
-// ==========================================
-let MIS_KEYS = [
-
-    "SENSIP647",
-    "SENSIP766",
-    "SENSIP487",
-    "SENSIP858",
-    "SENSIP021",
-    "SENSIP654",
-    "SENSIP192",
-    "SENSIP563",
-    "SENSIP448",
-    "SENSIP852",
-    "SENSIP645",
-    "SENSIP470",
-    "SENSIP383",
-    "SENSIP724",
-    "SENSIP718",
-    "SENSIP036",
-    "SENSIP272",
-    "SENSIP085",
-    "SENSIP117",
-    "SENSIP531",
-    "SENSIP526",
-    "SENSIP436",
-    "SENSIP006",
-    "SENSIP289",
-    "SENSIP326",
-    "SENSIP847",
-    "SENSIP493",
-    "SENSIP123",
-    "SENSIP617",
-    "SENSIP551",
-    "SENSIP859",
-    "SENSIP210",
-    "SENSIP107",
-    "SENSIP401",
-    "SENSIP303",
-    "SENSIP578",
-    "SENSIP000",
-    "SENSIP542",
-    "SENSIP789",
-    "SENSIP999",
-    "SENSIP279",
-    "SENSIP196",
-    "SENSIP321",
-    "SENSIP237",
-    "SENSIP784",
-    "SENSIP708",
-    "SENSIP017",
-    "SENSIP998",
-    "SENSIP396",
-    "SENSIP478"
-];
-
-// ENLACES DE WORK.INK:
 const AD_LINKS = {
     1: "https://work.ink/3e3E/paso-1key",
     2: "https://work.ink/3e3E/paso-2-key",
@@ -80,6 +27,42 @@ const AD_LINKS = {
 };
 
 const MIN_TIME_MS = 10000;
+
+async function consumirKeyDeGitHub() {
+    const url = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/${KEYS_FILE}`;
+    const headers = {
+        'Authorization': `Bearer ${GITHUB_TOKEN}`,
+        'Accept': 'application/vnd.github+json',
+        'User-Agent': 'sistema-keys-app'
+    };
+
+    const resGet = await fetch(url, { headers });
+    if (!resGet.ok) throw new Error('No se pudo leer keys.json');
+    const data = await resGet.json();
+
+    const contenidoTexto = Buffer.from(data.content, 'base64').toString('utf8');
+    let listaKeys = JSON.parse(contenidoTexto);
+
+    if (!Array.isArray(listaKeys) || listaKeys.length === 0) {
+        return null;
+    }
+
+    const keyEntregada = listaKeys.shift();
+    const nuevoContenidoBase64 = Buffer.from(JSON.stringify(listaKeys, null, 2)).toString('base64');
+
+    const resPut = await fetch(url, {
+        method: 'PUT',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            message: `Key entregada: ${keyEntregada}`,
+            content: nuevoContenidoBase64,
+            sha: data.sha
+        })
+    });
+
+    if (!resPut.ok) throw new Error('No se pudo actualizar keys.json');
+    return keyEntregada;
+}
 
 app.get('/api/status', (req, res) => {
     if (!req.session.step) req.session.step = 1;
@@ -97,7 +80,7 @@ app.post('/api/start-step', (req, res) => {
     res.json({ url: AD_LINKS[currentStep] });
 });
 
-app.get('/verificar', (req, res) => {
+app.get('/verificar', async (req, res) => {
     const now = Date.now();
     const startedAt = req.session.stepStartedAt;
 
@@ -117,18 +100,23 @@ app.get('/verificar', (req, res) => {
     if (req.session.step < totalSteps) {
         req.session.step += 1;
     } else {
-        let finalKey;
-        if (MIS_KEYS.length > 0) {
-            // Saca la primera key de la lista y la elimina para no repetirla
-            finalKey = MIS_KEYS.shift();
-            validKeys.set(finalKey, {
-                createdAt: now,
-                expiresAt: now + (24 * 60 * 60 * 1000)
-            });
-        } else {
-            finalKey = "SIN-STOCK-VUELVE-PRONTO";
+        if (!req.session.generatedKey) {
+            try {
+                const keyObtenida = await consumirKeyDeGitHub();
+                if (keyObtenida) {
+                    req.session.generatedKey = keyObtenida;
+                    validKeys.set(keyObtenida, {
+                        createdAt: now,
+                        expiresAt: now + (24 * 60 * 60 * 1000)
+                    });
+                } else {
+                    req.session.generatedKey = "SIN-STOCK-VUELVE-PRONTO";
+                }
+            } catch (err) {
+                console.error(err);
+                req.session.generatedKey = "ERROR-INTENTA-DE-NUEVO";
+            }
         }
-        req.session.generatedKey = finalKey;
     }
     res.redirect('/');
 });

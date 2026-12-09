@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Obtener Key</title>
+    <style>
+        body {
+            font-family: system-ui, sans-serif;
+            background-color: #090d16;
+            color: #f1f5f9;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            padding: 15px;
+        }
+        .card {
+            background: #111827;
+            border: 1px solid #1f2937;
+            padding: 2rem;
+            border-radius: 16px;
+            width: 100%;
+            max-width: 380px;
+            text-align: center;
+        }
+        .progress-bar {
+            background: #1f2937;
+            height: 8px;
+            border-radius: 99px;
+            overflow: hidden;
+            margin: 1.5rem 0;
+        }
+        .progress-fill {
+            background: #3b82f6;
+            height: 100%;
+            width: 0%;
+            transition: width 0.4s ease;
+        }
+        button {
+            background: #3b82f6;
+            color: white;
+            border: none;
+            padding: 14px;
+            width: 100%;
+            border-radius: 10px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .key-box {
+            background: #090d16;
+            border: 1px solid #10b981;
+            padding: 1rem;
+            border-radius: 10px;
+            margin-top: 1rem;
+        }
+        .key-value {
+            font-family: monospace;
+            font-size: 1.15rem;
+            color: #10b981;
+            font-weight: bold;
+            margin: 10px 0;
+        }
+        .btn-copy { background: #10b981; margin-top: 8px; }
+    </style>
+</head>
+<body>
+<div class="card">
+    <h2 id="title">Verificación de Acceso</h2>
+    <p id="subtitle" style="color:#9ca3af;">Cargando...</p>
+    <div class="progress-bar"><div class="progress-fill" id="progress"></div></div>
+    <div id="step-controls"><button id="go-btn" onclick="nextStep()">Continuar</button></div>
+    <div id="key-section" style="display: none;">
+        <div class="key-box">
+            <span style="font-size: 0.8rem; color: #9ca3af;">Tu Key (válida por 24h):</span>
+            <div class="key-value" id="key-text"></div>
+            <button class="btn-copy" onclick="copyKey()">Copiar Key</button>
+        </div>
+    </div>
+</div>
+<script>
+    async function init() {
+        const res = await fetch('/api/status');
+        const data = await res.json();
+        if (data.key) {
+            document.getElementById('title').innerText = "¡Key Desbloqueada!";
+            document.getElementById('subtitle').innerText = "Copia tu llave para usarla.";
+            document.getElementById('progress').style.width = "100%";
+            document.getElementById('progress').style.background = "#10b981";
+            document.getElementById('step-controls').style.display = "none";
+            document.getElementById('key-section').style.display = "block";
+            document.getElementById('key-text').innerText = data.key;
+        } else {
+            const percent = ((data.step - 1) / data.totalSteps) * 100;
+            document.getElementById('progress').style.width = percent + "%";
+            document.getElementById('subtitle').innerText = `Paso ${data.step} de ${data.totalSteps}`;
+            document.getElementById('go-btn').innerText = `Ir al Anuncio ${data.step}`;
+        }
+    }
+    async function nextStep() {
+        const btn = document.getElementById('go-btn');
+        btn.disabled = true;
+        btn.innerText = "Abriendo anuncio...";
+        const res = await fetch('/api/start-step', { method: 'POST' });
+        const data = await res.json();
+        if (data.url) window.location.href = data.url;
+    }
+    function copyKey() {
+        navigator.clipboard.writeText(document.getElementById('key-text').innerText);
+        alert("Key copiada");
+    }
+    init();
+</script>
+</body>
+</html>
